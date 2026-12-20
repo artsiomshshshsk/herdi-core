@@ -32,7 +32,7 @@ jobs:
       run:
         shell: bash
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           submodules: true
       - uses: dtolnay/rust-toolchain@master
@@ -74,7 +74,7 @@ jobs:
           mkdir -p dist
           if [ "${{ runner.os }}" = macOS ]; then bin="$(dirname "$bin")/Herdi Core.app"; fi
           sh scripts/package "$bin" dist/herdi-core-${{ matrix.name }}.tar.gz
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: herdi-core-${{ matrix.name }}
           path: dist/herdi-core-${{ matrix.name }}.tar.gz
@@ -87,8 +87,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
         with:
           path: dist
           merge-multiple: true
