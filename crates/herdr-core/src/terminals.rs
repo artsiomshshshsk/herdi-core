@@ -144,6 +144,18 @@ pub struct Terminal {
     /// Machines (core ids) it started work on: they may call back to it.
     #[serde(default, skip_serializing_if = "std::collections::BTreeSet::is_empty")]
     pub afar: std::collections::BTreeSet<String>,
+    /// True once native OSC 7501 arrives on this run (disables OpenCode v1 fallback).
+    #[serde(skip)]
+    #[schemars(skip)]
+    pub(crate) native_7501: bool,
+    /// True while `status` is currently synthesized by OpenCode v1 screen detection.
+    #[serde(skip)]
+    #[schemars(skip)]
+    pub(crate) synthesized_opencode: bool,
+    /// Last timestamp (ms) OpenCode v1 screen detection ran during PTY bursts.
+    #[serde(skip)]
+    #[schemars(skip)]
+    pub(crate) opencode_checked_ms: u64,
 }
 
 impl Terminal {
@@ -323,6 +335,9 @@ impl Registry {
                 template: new.template.map(|t| t.name),
                 first_message: None,
                 holder: None,
+                native_7501: false,
+                synthesized_opencode: false,
+                opencode_checked_ms: 0,
             },
         );
         Ok(id)
