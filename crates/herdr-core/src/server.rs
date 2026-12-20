@@ -280,59 +280,6 @@ async fn connection(core: Arc<Core>, read: platform::AsyncRead, mut write: Write
     framed_connection(core, None, hello["params"].clone(), read, write).await
 }
 
-pub(crate) async fn network_hello(
-    core: &Arc<Core>,
-    peer: &crate::network::Peer,
-    identity: Option<&CoreInfo>,
-    message: Value,
-    tx: &mut iroh::endpoint::SendStream,
-) -> io::Result<(Value, Value, Option<CoreInfo>)> {
-    let params = message["params"].clone();
-    if !peer.trusted() || message["method"] != "hello" || params["framed"] != true {
-        return Err(io::Error::other("invalid network hello"));
-    }
-    if message.get("id").is_none() || message.get("stream").is_some() || params.get("on").is_some() {
-        return Err(io::Error::other("invalid network hello"));
-    }
-    let handled = handle(core, None, None, None, &serde_json::to_vec(&message)?).await;
-    let reply = handled.reply.ok_or_else(|| io::Error::other("missing hello reply"))?;
-    if !handled.framed {
-        crate::stream::line(tx, &reply).await?;
-        return Err(io::Error::other("network hello rejected"));
-    }
-    if params["core"].is_null() {
-        return match identity {
-            Some(_) => Err(io::Error::other("network hello missing core identity")),
-            None => Ok((params, reply, None)),
-        };
-    }
-    let incoming: CoreInfo = serde_json::from_value(params["core"].clone())
-        .map_err(|_| io::Error::other("invalid network peer core identity"))?;
-    if let Some(ssh_name) = crate::network::colliding_ssh_machine(core, &incoming.id) {
-        let err = crate::rpc::RpcError::new(
-            "denied",
-            format!(
-                "network member shares a core with SSH machine {ssh_name} on {}; run `hc machine rm --ssh {ssh_name}` on {} to switch",
-                core.info.name, core.info.name
-            ),
-            format!("hc machine rm --ssh {ssh_name}"),
-        );
-        let reply = serde_json::json!({"jsonrpc": "2.0", "id": message["id"], "error": err.to_json()});
-        let _ = tx.write_all(format!("{reply}\n").as_bytes()).await;
-        return Err(io::Error::other("identity collision"));
-    }
-    if let Some(known) = identity
-        && known.id != incoming.id
-    {
-        return Err(io::Error::other("network peer core identity changed"));
-    }
-    peer.verify_incoming_core(core, &incoming).map_err(io::Error::other)?;
-    if !crate::network::identity_available(core, &incoming) {
-        return Err(io::Error::other("identity unavailable"));
-    }
-    Ok((params, reply, Some(incoming)))
-}
-
 pub(crate) async fn framed_connection(
     core: Arc<Core>,
     network: Option<&crate::network::Peer>,

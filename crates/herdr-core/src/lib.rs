@@ -1,3 +1,4 @@
+#![allow(dead_code)]
 pub mod addr;
 pub mod api;
 pub mod attach;

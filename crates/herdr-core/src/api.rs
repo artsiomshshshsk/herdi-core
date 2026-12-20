@@ -25,8 +25,6 @@ pub const FEATURES: &[&str] = &[
     "size_control",
     "restart_environment",
     "put_chunks",
-    crate::network::FEATURE,
-    crate::stream::FEATURE,
 ];
 
 pub const FINISHED_LINES: usize = 1000;
@@ -799,7 +797,7 @@ fn require_local_network(core: Ctx<'_>, action: &str) -> Result<Arc<crate::netwo
 fn require_invite_network(
     core: Ctx<'_>,
     action: &str,
-) -> Result<(Arc<crate::network::Network>, Option<iroh::EndpointId>), RpcError> {
+) -> Result<(Arc<crate::network::Network>, Option<String>), RpcError> {
     let denied = || RpcError::new("denied", format!("{action} from this core's console or a live network admin"), "");
     let peer = if from_afar(core) { Some(core.peer.filter(|p| p.is_live_admin()).ok_or_else(denied)?) } else { None };
     let net = core.network().ok_or_else(|| {

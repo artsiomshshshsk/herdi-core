@@ -1,12 +1,9 @@
-//! A single byte stream on a dedicated IPC or QUIC connection.
-use crate::{rpc::RpcError, wire};
-use serde_json::Value;
-use std::io;
-use std::time::Duration;
-use tokio::io::{AsyncBufRead, AsyncBufReadExt, AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, BufReader};
+//! Byte stream framing helpers (P2P QUIC bridge compiled out in Herdi Core).
+use crate::{rpc::RpcError, runtime::Core, wire};
+use serde_json::{Value, json};
+use std::{io, sync::Arc, time::Duration};
+use tokio::io::{AsyncBufRead, AsyncBufReadExt, AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 
-mod bridge;
-pub(crate) use bridge::{local, serve};
 #[cfg(test)]
 mod tests;
 
@@ -17,6 +14,21 @@ const LINE: usize = 65536;
 
 pub fn supports(hello: &Value) -> bool {
     hello["features"].as_array().is_some_and(|fs| fs.iter().any(|f| f == FEATURE))
+}
+
+pub(crate) async fn local(
+    _core: &Arc<Core>,
+    request: Value,
+    _read: impl AsyncBufRead + Unpin,
+    mut write: impl AsyncWrite + Unpin,
+) -> io::Result<()> {
+    let err = RpcError::new("disabled", "P2P network streams are compiled out in Herdi Core", "");
+    let reply = json!({
+        "jsonrpc": "2.0",
+        "id": request.get("id").cloned().unwrap_or(Value::Null),
+        "error": err.to_json(),
+    });
+    line(&mut write, &reply).await
 }
 
 pub async fn header(read: &mut (impl AsyncBufRead + Unpin), limit: Duration) -> io::Result<Value> {
@@ -85,21 +97,6 @@ async fn eof(read: &mut (impl AsyncRead + Unpin)) -> io::Result<()> {
     }
 }
 
-async fn input(read: &mut (impl AsyncRead + Unpin), mut sink: impl AsyncWrite + Unpin) -> io::Result<()> {
-    while let Frame::Data(_, bytes) = frame(read, false).await? {
-        if let Err(e) = sink.write_all(&bytes).await {
-            // A child may finish reading before it finishes writing.
-            if e.kind() == io::ErrorKind::BrokenPipe {
-                return std::future::pending().await;
-            }
-            return Err(e);
-        }
-    }
-    sink.shutdown().await?;
-    drop(sink);
-    eof(read).await
-}
-
 async fn output(mut src: impl AsyncRead + Unpin, write: &mut (impl AsyncWrite + Unpin)) -> io::Result<()> {
     let mut buf = vec![0; MAX];
     loop {
@@ -111,7 +108,6 @@ async fn output(mut src: impl AsyncRead + Unpin, write: &mut (impl AsyncWrite + 
     }
 }
 
-/// The first EOF only closes one direction. Keep the other pump alive.
 pub async fn tcp(
     socket: tokio::net::TcpStream,
     read: &mut (impl AsyncRead + Unpin),

@@ -14,22 +14,19 @@ use std::io::{IsTerminal, Read};
 
 mod file;
 mod machine;
-mod network;
 mod output;
 mod run;
 mod server;
-mod streams;
 mod update;
 use file::*;
 use machine::*;
-use network::*;
 use output::*;
 use run::*;
 use server::*;
 use update::*;
 
 #[derive(Parser)]
-#[command(name = "hc", version, about = "herdr-core: a terminal runtime for coding agents")]
+#[command(name = "herdi-core", version, about = "herdi-core: a local terminal runtime for coding agents")]
 struct Cli {
     /// JSON output even in a terminal.
     #[arg(long, global = true)]
@@ -76,26 +73,6 @@ enum Cmd {
     Put(PutParams),
     /// Run one program without a terminal, here or on a machine: exactly what it wrote, and its exit code.
     Exec(ExecParams),
-    /// Stream binary stdin, stdout and stderr through Herdr Network.
-    Stream {
-        /// Herdr Network machine to run on.
-        #[arg(long, value_name = "MACHINE")]
-        on: String,
-        /// Directory on that machine (defaults to its home).
-        #[arg(long)]
-        cwd: Option<String>,
-        /// Program and arguments, or one quoted shell line.
-        #[arg(required = true, trailing_var_arg = true, allow_hyphen_values = true)]
-        argv: Vec<String>,
-    },
-    /// Forward a local loopback port to a Herdr Network machine.
-    Forward {
-        /// Herdr Network machine serving the remote port.
-        machine: String,
-        /// One port for both ends, or separate local and remote ports.
-        #[arg(value_name="PORT|LOCAL:REMOTE",value_parser=streams::ports)]
-        ports: (u16, u16),
-    },
     /// Read, write or edit a file here or on a machine: an agent's hands there.
     File {
         #[command(subcommand)]
@@ -110,21 +87,6 @@ enum Cmd {
     Machine {
         #[command(subcommand)]
         action: MachineCmd,
-    },
-    /// Sign in to Herdr Cloud to start or attach your encrypted device network.
-    #[command(hide = true)]
-    Login(LoginArgs),
-    /// Invite another device to join your network (or list/cancel pending invites).
-    #[command(hide = true)]
-    Invite(InviteArgs),
-    /// Join an existing network with an invite code.
-    #[command(hide = true)]
-    Join(JoinArgs),
-    /// Inspect, leave, create, or configure your device network.
-    #[command(hide = true)]
-    Network {
-        #[command(subcommand)]
-        action: NetworkCmd,
     },
     /// Follow fact changes as they happen (one JSON line each when piped).
     Events(SubscribeParams),
@@ -388,13 +350,6 @@ fn run(cmd: Option<Cmd>, json: bool, asked: bool) -> Result<Option<Out>, RpcErro
     let pick = |given: String| target((!given.is_empty()).then_some(given));
     let pick_finished = |given: String| crate::cli::target(&paths, (!given.is_empty()).then_some(given), json, true);
     Ok(Some(match cmd {
-        Cmd::Login(args) => login(&paths, args)?,
-        Cmd::Invite(args) => {
-            let tty_size = (!json && std::io::stdout().is_terminal()).then(crate::attach::window_size);
-            invite(args, call, tty_size)?
-        }
-        Cmd::Join(args) => join(&paths, args)?,
-        Cmd::Network { action } => network(&paths, action, call)?,
         Cmd::Serve => {
             // Serving starts single-threaded. Never pass this core's parent pane token on.
             unsafe { std::env::remove_var(crate::resume::TOKEN) };
@@ -556,8 +511,6 @@ fn run(cmd: Option<Cmd>, json: bool, asked: bool) -> Result<Option<Out>, RpcErro
             let human = r["path"].as_str().unwrap_or_default().to_string();
             Out { json: r, human }
         }
-        Cmd::Stream { on, cwd, argv } => streams::run(streams::command(paths, on, cwd, argv)),
-        Cmd::Forward { machine, ports } => streams::run(streams::forward(paths, machine, ports)),
         Cmd::Exec(mut p) => {
             if p.on.is_none() {
                 p.cwd = from_here(p.cwd);
@@ -637,37 +590,35 @@ fn run(cmd: Option<Cmd>, json: bool, asked: bool) -> Result<Option<Out>, RpcErro
         }
         Cmd::Server { action: ServerCmd::Stop } => stop(&paths)?,
         Cmd::Update { from: None, version, force } => {
-            let this = format!("hc {}", env!("CARGO_PKG_VERSION"));
+            let this = format!("herdi-core {}", env!("CARGO_PKG_VERSION"));
             if let Some(v) = &version
                 && !force
-                && !older(&this, &format!("hc {v}"))
+                && !older(&this, &format!("herdi-core {v}"))
                 && !crate::platform::needs_bundle_update()
             {
                 let human = format!("{this} is already {v} or newer");
                 return Ok(Some(up_to_date(&paths, v, human)?));
             }
-            // Only when asked: hc never checks for updates on its own.
             let scratch = crate::releases::Scratch::new()?;
             let requested = version
                 .as_deref()
-                .map(|v| if !force && !older(&this, &format!("hc {v}")) { env!("CARGO_PKG_VERSION") } else { v });
+                .map(|v| if !force && !older(&this, &format!("herdi-core {v}")) { env!("CARGO_PKG_VERSION") } else { v });
             let m = crate::releases::manifest(requested, &scratch.0)?;
-            // Apps and scripts built for this generation would break on another one.
             if m.generation != crate::api::GENERATION && !force {
                 return Err(RpcError::new(
                     "refused",
                     format!(
-                        "hc {} speaks protocol generation {}, this hc {}: apps built for it would stop working",
+                        "herdi-core {} speaks protocol generation {}, this herdi-core {}: apps built for it would stop working",
                         m.version,
                         m.generation,
                         crate::api::GENERATION
                     ),
-                    "update the apps that use hc first, then hc update --force",
+                    "update the apps that use herdi-core first, then herdi-core update --force",
                 ));
             }
             if version.is_none()
                 && !force
-                && !older(&this, &format!("hc {}", m.version))
+                && !older(&this, &format!("herdi-core {}", m.version))
                 && !crate::platform::needs_bundle_update()
             {
                 let human = format!("{this} is up to date (latest release: {})", m.version);
