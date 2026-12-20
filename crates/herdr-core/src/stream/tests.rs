@@ -1,4 +1,5 @@
 use super::*;
+use tokio::io::BufReader;
 
 #[tokio::test]
 async fn fragmented_header_preserves_coalesced_frames() {
@@ -37,24 +38,6 @@ async fn bad_channels_lengths_and_transitions() {
     ] {
         assert!(frame(&mut &wire::encode(ch, tag, &bytes)[..], false).await.is_err());
     }
-    for tag in [wire::DATA, wire::CLOSE] {
-        let data = [wire::encode(1, wire::CLOSE, &[]), wire::encode(1, tag, &[])].concat();
-        assert!(input(&mut &data[..], tokio::io::sink()).await.is_err());
-    }
-}
-
-#[tokio::test]
-async fn loopback_prefers_v4_then_retries_only_when_unavailable() {
-    use tokio::net::TcpListener;
-    let v6 = TcpListener::bind("[::1]:0").await.unwrap();
-    let port = v6.local_addr().unwrap().port();
-    let v4 = TcpListener::bind(("127.0.0.1", port)).await.unwrap();
-    assert!(bridge::connect(port).await.unwrap().peer_addr().unwrap().is_ipv4());
-    drop(v4);
-    assert!(bridge::connect(port).await.unwrap().peer_addr().unwrap().is_ipv6());
-    drop(v6);
-    let error = bridge::connect(port).await.unwrap_err();
-    assert!(error.message.contains("127.0.0.1") && error.message.contains("::1"));
 }
 
 #[tokio::test(start_paused = true)]

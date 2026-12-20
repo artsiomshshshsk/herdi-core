@@ -11,7 +11,7 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::{Duration, Instant};
 
-const BIN: &str = env!("CARGO_BIN_EXE_herdr-core");
+const BIN: &str = env!("CARGO_BIN_EXE_herdi-core");
 
 #[test]
 fn resume_helper_checks_the_account_profile_and_keeps_the_pane_environment() {
