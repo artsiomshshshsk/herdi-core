@@ -11,7 +11,7 @@ use std::process::{Command, Output, Stdio};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::{Duration, Instant};
 
-pub const BIN: &str = env!("CARGO_BIN_EXE_herdr-core");
+pub const BIN: &str = env!("CARGO_BIN_EXE_herdi-core");
 
 /// A program that prints every byte it receives as hex, one at a time
 /// (GNU and BSD alike; plain od waits for 16 bytes).

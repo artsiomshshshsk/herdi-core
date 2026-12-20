@@ -835,9 +835,6 @@ pub const COMMANDS: &[(&str, &str)] = &[
     ("read", "terminal.read"),
     ("put", "terminal.put"),
     ("exec", "machine.exec"),
-    ("stream", "stream.open"),
-    ("forward", "stream.check"),
-    ("forward", "stream.open"),
     ("file read", "file.read"),
     ("file write", "file.write"),
     ("file edit", "file.edit"),
@@ -848,15 +845,6 @@ pub const COMMANDS: &[(&str, &str)] = &[
     ("server status", "server.status"),
     ("server stop", "server.stop"),
     ("server restart", "server.restart"),
-    ("invite", "network.invite.create"),
-    ("invite", "network.invite.list"),
-    ("invite", "network.invite.cancel"),
-    ("network login start", "network.login.start"),
-    ("network login wait", "network.login.wait"),
-    ("network login cancel", "network.login.cancel"),
-    ("network status", "network.status"),
-    ("network leave", "network.leave"),
-    ("network relays", "network.relays"),
     ("machine add", "machine.add"),
     ("machine ls", "machine.list"),
     ("machine login", "machine.connect"),
@@ -865,8 +853,8 @@ pub const COMMANDS: &[(&str, &str)] = &[
     ("machine access", "machine.access"),
     ("machine block", "machine.block"),
 ];
-/// Methods without a command: handshake, opaque document storage, and the
-/// pieces of a put between cores.
+/// Methods without a command: handshake, opaque document storage, the pieces
+/// of a put between cores, and disabled P2P/network stubs answered over RPC.
 pub const API_ONLY: &[&str] = &[
     "hello",
     "doc.get",
@@ -875,6 +863,17 @@ pub const API_ONLY: &[&str] = &[
     "terminal.put_chunk",
     "terminal.put_finish",
     "terminal.put_abort",
+    "stream.open",
+    "stream.check",
+    "network.invite.create",
+    "network.invite.list",
+    "network.invite.cancel",
+    "network.login.start",
+    "network.login.wait",
+    "network.login.cancel",
+    "network.status",
+    "network.leave",
+    "network.relays",
 ];
 
 #[cfg(test)]

@@ -84,7 +84,7 @@ fn release_archive_binaries_verify_independently() {
     let s = Scratch::new();
     let bin = s.root.join("herdr-core");
     let app = s.root.join("Herdr Core.app");
-    std::fs::copy(env!("CARGO_BIN_EXE_herdr-core"), &bin).unwrap();
+    std::fs::copy(env!("CARGO_BIN_EXE_herdi-core"), &bin).unwrap();
     if !cfg!(target_os = "macos") {
         // Model resource sealing: an executable copied out of a signed bundle
         // fails verification until signed again as a standalone target.
