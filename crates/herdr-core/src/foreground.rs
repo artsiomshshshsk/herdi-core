@@ -239,6 +239,23 @@ impl Core {
                         reported_directory(st.screens.get(&id)?.reported_pwd()?, &hostname)
                     })
                 });
+                let inferred_fallback = if let Some(fg) = &now {
+                    let snapshot = {
+                        let mut st = self.lock();
+                        st.reg.terminals.get_mut(&id).filter(|t| t.is_live() && t.keep).and_then(|t| {
+                            if t.resume.is_none() {
+                                t.resume = crate::resume::Resume::new(&self.paths.state);
+                            }
+                            if let (Some(pid), Some(r)) = (t.pid, &mut t.resume) {
+                                r.set_root(pid);
+                            }
+                            t.resume.clone()
+                        })
+                    };
+                    snapshot.and_then(|r| r.infer_fallback(fg))
+                } else {
+                    None
+                };
                 let mut st = self.lock();
                 let Some(t) = st.reg.terminals.get_mut(&id).filter(|t| t.is_live()) else {
                     continue;
@@ -249,6 +266,13 @@ impl Core {
                     t.native_7501 = false;
                     t.synthesized_opencode = false;
                 }
+                let fallback_changed = if at_shell {
+                    t.resume.as_mut().is_some_and(crate::resume::Resume::clear_fallback)
+                } else if let Some(record) = inferred_fallback {
+                    t.resume.as_mut().is_some_and(|r| r.set_fallback(record))
+                } else {
+                    false
+                };
                 let change = (at_shell && (t.status.is_some() || !t.records.is_empty())).then(|| {
                     t.first_task_turn = None;
                     crate::status::reset(t)
@@ -258,7 +282,9 @@ impl Core {
                     t.last_cwd = Some(f.cwd.clone());
                 }
                 t.foreground = now.clone();
-                if change.is_some() || foreground_changed {
+                if fallback_changed {
+                    self.save(&st);
+                } else if change.is_some() || foreground_changed {
                     self.save_soon();
                 }
                 if let Some(change) = change {

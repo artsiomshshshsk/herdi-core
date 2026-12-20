@@ -2,6 +2,7 @@
 pub mod addr;
 pub mod api;
 pub mod attach;
+pub(crate) mod auto_resume;
 pub mod cli;
 pub mod client;
 pub mod config;

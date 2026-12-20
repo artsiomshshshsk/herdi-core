@@ -44,6 +44,8 @@ pub(crate) struct Resume {
     user: String,
     root: Option<Identity>,
     words: BTreeMap<u32, Word>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    fallback: Option<Record>,
     #[serde(skip)]
     stream: Stream,
     pub launch: Option<String>,
@@ -64,7 +66,7 @@ struct Word {
 }
 
 #[derive(Clone, Deserialize, PartialEq, Serialize)]
-struct Record {
+pub(crate) struct Record {
     owner: Identity,
     ancestors: Vec<Identity>,
     argv: Vec<String>,
@@ -82,6 +84,7 @@ impl Resume {
             user,
             root: None,
             words: BTreeMap::new(),
+            fallback: None,
             stream: Stream::default(),
             launch: None,
             rearmed: false,
@@ -169,9 +172,54 @@ impl Resume {
     pub(crate) fn lost(&mut self, started: Option<u64>, now: u64, drop_root: bool) {
         if self.rearmed && started.is_some_and(|ms| now.saturating_sub(ms) < RAPID_LOSS_MS) {
             self.words.clear();
+            self.fallback = None;
         } else if drop_root && let Some(root) = self.root {
             self.words.remove(&root.pid);
+            if self.fallback.as_ref().is_some_and(|r| r.owner == root) {
+                self.fallback = None;
+            }
         }
+    }
+
+    pub(crate) fn infer_fallback(&self, fg: &crate::foreground::Foreground) -> Option<Record> {
+        let mut owners: BTreeMap<u32, Option<(Identity, Vec<Identity>, Option<String>)>> = BTreeMap::new();
+        let candidate = crate::auto_resume::infer(fg, |pid| {
+            if let Some(found) = owners.get(&pid) {
+                return found.is_some();
+            }
+            let resolved = self.owner(pid);
+            let ok = resolved.is_some();
+            owners.insert(pid, resolved);
+            ok
+        })?;
+        let (owner, ancestors, owner_cwd) = owners.remove(&candidate.pid).flatten().or_else(|| self.owner(candidate.pid))?;
+        Some(Record {
+            owner,
+            ancestors,
+            argv: candidate.argv,
+            reported_cwd: None,
+            owner_cwd: owner_cwd.or(Some(candidate.cwd)),
+            gone_since: None,
+        })
+    }
+
+    pub(crate) fn set_fallback(&mut self, next: Record) -> bool {
+        let same = self.fallback.as_ref().is_some_and(|cur| {
+            cur.owner == next.owner
+                && cur.ancestors == next.ancestors
+                && cur.argv == next.argv
+                && cur.owner_cwd == next.owner_cwd
+                && cur.gone_since.is_none()
+        });
+        if same {
+            return false;
+        }
+        self.fallback = Some(next);
+        true
+    }
+
+    pub(crate) fn clear_fallback(&mut self) -> bool {
+        self.fallback.take().is_some()
     }
 
     fn choice(&self) -> Option<&Record> {
@@ -180,6 +228,7 @@ impl Resume {
             .filter(|(_, r)| !records().any(|(_, ancestor)| r.ancestors.contains(&ancestor.owner)))
             .max_by_key(|(offset, _)| *offset)
             .map(|(_, record)| record)
+            .or(self.fallback.as_ref())
     }
 
     pub(crate) fn prepare(
@@ -200,19 +249,51 @@ impl Resume {
     }
 
     fn owners(&self) -> impl Iterator<Item = Identity> + '_ {
-        self.words.values().filter_map(|w| w.record.as_ref().map(|r| r.owner))
+        self.words
+            .values()
+            .filter_map(|w| w.record.as_ref().map(|r| r.owner))
+            .chain(self.fallback.iter().map(|r| r.owner))
     }
 
     fn check_exit(&mut self, owner: Identity, gone: bool, now: u64) -> bool {
-        let Some(word) = self.words.get_mut(&owner.pid) else { return false };
-        let Some(record) = word.record.as_mut().filter(|r| r.owner == owner) else { return false };
-        match record.gone_since {
-            Some(ms) if gone && now.saturating_sub(ms) >= EXIT_GRACE_MS => word.record = None,
-            Some(_) if !gone => record.gone_since = None,
-            None if gone => record.gone_since = Some(now),
-            _ => return false,
+        let mut changed = false;
+        if let Some(word) = self.words.get_mut(&owner.pid)
+            && let Some(record) = word.record.as_mut().filter(|r| r.owner == owner)
+        {
+            match record.gone_since {
+                Some(ms) if gone && now.saturating_sub(ms) >= EXIT_GRACE_MS => {
+                    word.record = None;
+                    changed = true;
+                }
+                Some(_) if !gone => {
+                    record.gone_since = None;
+                    changed = true;
+                }
+                None if gone => {
+                    record.gone_since = Some(now);
+                    changed = true;
+                }
+                _ => {}
+            }
         }
-        true
+        if let Some(record) = self.fallback.as_mut().filter(|r| r.owner == owner) {
+            match record.gone_since {
+                Some(ms) if gone && now.saturating_sub(ms) >= EXIT_GRACE_MS => {
+                    self.fallback = None;
+                    changed = true;
+                }
+                Some(_) if !gone => {
+                    record.gone_since = None;
+                    changed = true;
+                }
+                None if gone => {
+                    record.gone_since = Some(now);
+                    changed = true;
+                }
+                _ => {}
+            }
+        }
+        changed
     }
 }
 
@@ -296,6 +377,7 @@ mod tests {
             user: "user".into(),
             root: None,
             words: BTreeMap::new(),
+            fallback: None,
             stream: Stream::default(),
             launch: None,
             rearmed: false,
