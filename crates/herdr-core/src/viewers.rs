@@ -277,13 +277,22 @@ impl Core {
         if full_screen && let Some(t) = st.reg.terminals.get_mut(&id) {
             t.full_screen = true;
         }
+        let title_changed = title.is_some();
         if !reports.is_empty() {
+            if let Some(t) = st.reg.terminals.get_mut(&id) {
+                t.native_7501 = true;
+                t.synthesized_opencode = false;
+            }
             self.report_status(st, id, &reports);
         }
         if let Some(title) = title {
             st.reg.terminals.get_mut(&id).expect("live terminal").title = title.clone();
             self.save_soon();
             self.emit(st, "title", id, serde_json::json!({"title": title}));
+        }
+        if reports.is_empty() {
+            let exited_alt = !full_screen && st.reg.terminals.get(&id).is_some_and(|t| t.synthesized_opencode);
+            self.sync_opencode_v1(st, id, title_changed || exited_alt);
         }
     }
 

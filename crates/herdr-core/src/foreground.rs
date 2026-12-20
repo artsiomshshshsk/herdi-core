@@ -165,7 +165,7 @@ pub fn procargs(pid: i32) -> Option<(Vec<String>, Vec<u8>)> {
     Some((argv, rest.to_vec()))
 }
 
-fn shell_root(root: &Foreground) -> bool {
+pub(crate) fn shell_root(root: &Foreground) -> bool {
     // Command and script wrappers can share their foreground group with a live agent.
     if root.argv.iter().skip(1).any(|arg| {
         (!arg.starts_with('-') && !arg.starts_with('+'))
@@ -245,6 +245,10 @@ impl Core {
                 };
                 let at_shell = crate::platform::foreground_tracks_jobs()
                     && now.as_ref().is_some_and(|n| Some(n.pid as u32) == t.pid && shell_root(n));
+                if at_shell {
+                    t.native_7501 = false;
+                    t.synthesized_opencode = false;
+                }
                 let change = (at_shell && (t.status.is_some() || !t.records.is_empty())).then(|| {
                     t.first_task_turn = None;
                     crate::status::reset(t)
@@ -262,6 +266,9 @@ impl Core {
                 }
                 if foreground_changed {
                     self.emit(&mut st, "foreground", id, serde_json::to_value(&now).unwrap_or_default());
+                }
+                if !at_shell {
+                    self.sync_opencode_v1(&mut st, id, true);
                 }
             }
         }

@@ -123,6 +123,9 @@ impl Core {
             t.cwd = cwd.clone();
             t.template = None;
             t.reported = false;
+            t.native_7501 = false;
+            t.synthesized_opencode = false;
+            t.opencode_checked_ms = 0;
             if !resuming {
                 t.afar.clear();
             }
