@@ -38,6 +38,7 @@ mod route;
 mod run;
 mod viewers;
 pub use peers::Peer;
+#[allow(unused_imports)]
 pub(crate) use peers::forget_network_peers;
 use peers::save_peers;
 pub use route::*;

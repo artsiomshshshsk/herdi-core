@@ -3,24 +3,22 @@
 set -eu
 export COPYFILE_DISABLE=1
 if [ "$#" -ne 2 ]; then
-    echo "usage: scripts/package <herdr-core binary> <output.tar.gz>" >&2
+    echo "usage: scripts/package <herdi-core binary> <output.tar.gz>" >&2
     exit 2
 fi
 root=$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)
-work=$(mktemp -d "${TMPDIR:-/var/tmp}/hc-package.XXXXXX")
+work=$(mktemp -d "${TMPDIR:-/var/tmp}/herdi-package.XXXXXX")
 trap 'rm -rf "$work"' EXIT HUP INT TERM
 if [ -d "$1/Contents/MacOS" ]; then
-    cp -R "$1" "$work/Herdr Core.app"
-    # Old updaters install only this standalone signature. The bundle executable
-    # is resource-sealed and cannot be copied out without invalidating it.
-    cp "$(dirname "$1")/herdr-core" "$work/herdr-core"
+    cp -R "$1" "$work/Herdi Core.app"
+    cp "$(dirname "$1")/herdi-core" "$work/herdi-core"
 else
-    cp "$1" "$work/herdr-core"
+    cp "$1" "$work/herdi-core"
 fi
 cp "$root/LICENSE" "$work/LICENSE"
 cp "$root/crates/herdr-core/THIRD-PARTY-NOTICES" "$work/THIRD-PARTY-NOTICES"
-if [ -d "$work/Herdr Core.app" ]; then
-    tar -czf "$2" -C "$work" herdr-core 'Herdr Core.app' LICENSE THIRD-PARTY-NOTICES
+if [ -d "$work/Herdi Core.app" ]; then
+    tar -czf "$2" -C "$work" herdi-core 'Herdi Core.app' LICENSE THIRD-PARTY-NOTICES
 else
-    tar -czf "$2" -C "$work" herdr-core LICENSE THIRD-PARTY-NOTICES
+    tar -czf "$2" -C "$work" herdi-core LICENSE THIRD-PARTY-NOTICES
 fi

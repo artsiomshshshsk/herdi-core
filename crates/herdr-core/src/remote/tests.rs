@@ -650,8 +650,8 @@ async fn outbound_off_callbacks_mirror_caps_key_grants_and_ssh_peer_protection()
     paths.create_dirs().unwrap();
     let core = Core::start(paths, crate::api::CoreInfo { id: "here".into(), name: "here".into() }).unwrap();
     let network_id = [0x42u8; 32];
-    let key1 = iroh::SecretKey::generate().public();
-    let key2 = iroh::SecretKey::generate().public();
+    let key1 = "11".repeat(32);
+    let key2 = "22".repeat(32);
     let sandbox: Machine = serde_json::from_value(json!({
         "name": "sandbox", "target": format!("net:{key1}"), "id": "sb-core", "host": "net", "version": "test"
     }))

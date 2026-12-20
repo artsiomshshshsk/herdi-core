@@ -10,11 +10,11 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-const DETACH: &str = "HC_LAUNCHD_DETACH";
-const SENTINEL: &str = "--hc-launchd";
-const DIRECT: &str = "HC_LAUNCHD_DIRECT";
+const DETACH: &str = "HERDI_LAUNCHD_DETACH";
+const SENTINEL: &str = "--herdi-launchd";
+const DIRECT: &str = "HERDI_LAUNCHD_DIRECT";
 const LAUNCHCTL: &str = "/bin/launchctl";
-const PREFIX: &str = "dev.herdr.core.";
+const PREFIX: &str = "dev.herdi.core.";
 const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(10);
 
 #[derive(serde::Serialize, serde::Deserialize)]
@@ -217,7 +217,7 @@ fn launch(cmd: &Command, log: &Path, clean: bool) -> io::Result<()> {
     remove_stale(&domain, now);
     remove_stale_dirs(Path::new("/tmp"), now);
     let dir =
-        PathBuf::from(format!("/tmp/hc-launchd-{}-{}-{}", std::process::id(), now.as_nanos(), super::random_hex()));
+        PathBuf::from(format!("/tmp/herdi-launchd-{}-{}-{}", std::process::id(), now.as_nanos(), super::random_hex()));
     std::fs::DirBuilder::new().mode(0o700).create(&dir)?;
     let mut job =
         Job { dir, target: format!("{domain}/{PREFIX}{}.{}", std::process::id(), now.as_nanos()), loaded: false };
@@ -434,7 +434,7 @@ fn remove_stale_dirs(root: &Path, now: Duration) {
             continue;
         }
         let name = entry.file_name();
-        let Some(attempt) = name.to_str().and_then(|name| name.strip_prefix("hc-launchd-")) else { continue };
+        let Some(attempt) = name.to_str().and_then(|name| name.strip_prefix("herdi-launchd-")) else { continue };
         let mut fields = attempt.splitn(3, '-');
         let Some(pid) = fields.next().and_then(|p| p.parse::<libc::pid_t>().ok()).filter(|pid| *pid > 0) else {
             continue;
@@ -594,7 +594,7 @@ mod tests {
         let mut cmd = Command::new("/a<&>/hc");
         cmd.arg("serve").env("LESS_TERMCAP_md", "\x1b[1m\r").env_remove("HOME");
         let job = plist(&cmd, Path::new("/state/core.log"), "test", Path::new("/private/job"), 0o027).unwrap();
-        assert!(job.contains("<string>/a&lt;&amp;&gt;/hc</string><string>--hc-launchd</string>"));
+        assert!(job.contains("<string>/a&lt;&amp;&gt;/hc</string><string>--herdi-launchd</string>"));
         assert!(!job.contains("<string>serve</string>"));
         assert!(!job.contains("LESS_TERMCAP_md"));
         assert!(!job.contains("<key>HOME</key>"));
@@ -677,7 +677,7 @@ mod tests {
         let now = Duration::from_secs(1000);
         let make = |pid: u32, stamp: u64| {
             let path = scratch.dir.join(format!(
-                "hc-launchd-{pid}-{}-{}",
+                "herdi-launchd-{pid}-{}-{}",
                 Duration::from_secs(stamp).as_nanos(),
                 super::super::random_hex()
             ));
@@ -692,7 +692,7 @@ mod tests {
         let kept = scratch.dir.join("kept");
         super::super::private_dir(&kept).unwrap();
         let link = scratch.dir.join(format!(
-            "hc-launchd-{dead}-{}-{}",
+            "herdi-launchd-{dead}-{}-{}",
             Duration::from_secs(900).as_nanos(),
             super::super::random_hex()
         ));

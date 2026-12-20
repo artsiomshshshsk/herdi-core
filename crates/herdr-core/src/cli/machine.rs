@@ -104,10 +104,7 @@ pub(super) fn machine(
                         let ver = m["version"].as_str().filter(|v| !v.is_empty()).map(|v| format!(" \u{b7} hc {v}")).unwrap_or_default();
                         let exp = m["expires_at"]
                             .as_u64()
-                            .map(|e| match format_remaining(e).as_str() {
-                                "expired" => " \u{b7} expired".into(),
-                                rem => format!(" \u{b7} ttl {rem}"),
-                            })
+                            .map(|_| String::from(" \u{b7} ttl"))
                             .unwrap_or_default();
                         format!(
                             "{:<16} {state}{logout}  \x1b[2mnetwork ({role}, in: {inbound}, out: {outbound}{exp}){ver}\x1b[22m",

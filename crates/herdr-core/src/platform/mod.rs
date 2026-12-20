@@ -325,9 +325,7 @@ pub fn legacy_bundle_notice(state: &std::path::Path) {
 pub fn verify_release_bundle(path: &std::path::Path) -> std::io::Result<()> {
     #[cfg(target_os = "macos")]
     if macos_bundle::source_is_bundle(path) {
-        let local = std::env::var("HERDR_RELEASES_URL")
-            .is_ok_and(|url| url.trim_end_matches('/') != "https://releases.herdr.dev");
-        macos_bundle::verify(path.parent().unwrap().parent().unwrap().parent().unwrap(), local)?;
+        macos_bundle::verify(path.parent().unwrap().parent().unwrap().parent().unwrap(), true)?;
     }
     Ok(())
 }
@@ -352,14 +350,14 @@ pub fn update_source(path: &std::path::Path) -> std::path::PathBuf {
 
 pub fn bundle_update_hint() -> Option<&'static str> {
     cfg!(target_os = "macos")
-        .then_some("use hc update, or --from 'Herdr Core.app' (its Contents/MacOS/herdr-core also works)")
+        .then_some("use herdi-core update --from 'Herdi Core.app' (its Contents/MacOS/herdi-core also works)")
 }
 
 #[cfg_attr(not(target_os = "macos"), allow(unused_variables))]
 pub fn privacy_upgrade_notice(previous_exe: &std::path::Path) -> &'static str {
     #[cfg(target_os = "macos")]
     if !macos_bundle::source_is_bundle(previous_exe) {
-        return "; recreate terminals started before the Herdr Core.app upgrade if macOS privacy access is broken (they were not stopped)";
+        return "; recreate terminals started before the Herdi Core.app upgrade if macOS privacy access is broken (they were not stopped)";
     }
     ""
 }

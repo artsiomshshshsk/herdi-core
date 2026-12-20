@@ -1,21 +1,18 @@
 #!/bin/sh
-# Builds a release binary into ~/.local/bin (replacing any older one), then
-# restarts the core the planned way so running terminals pick up the new build
-# (never handing this shell's environment to a core it has to start).
 set -eu
 cd "$(dirname "$0")/.."
-nice -n 10 cargo build --locked --release
-bin="${HC_INSTALL_DIR:-$HOME/.local/bin}"
+nice -n 10 cargo build --locked --release -p herdi-core
+bin="${HERDI_INSTALL_DIR:-$HOME/.local/bin}"
 mkdir -p "$bin"
 if [ "$(uname -s)" = Darwin ]; then
-  app="target/release/Herdr Core.app"
+  app="target/release/Herdi Core.app"
   rm -rf "$app"
-  sh scripts/mac-bundle target/release/herdr-core "$app"
+  sh scripts/mac-bundle target/release/herdi-core "$app"
   bash scripts/mac-sign "$app"
-  "$app/Contents/MacOS/herdr-core" --hc-install-bundle "$app/Contents/MacOS/herdr-core" "$bin/herdr-core"
+  "$app/Contents/MacOS/herdi-core" --herdi-install-bundle "$app/Contents/MacOS/herdi-core" "$bin/herdi-core"
 else
-  install -m 755 target/release/herdr-core "$bin/herdr-core.new"
-  mv -f "$bin/herdr-core.new" "$bin/herdr-core"
+  install -m 755 target/release/herdi-core "$bin/herdi-core.new"
+  mv -f "$bin/herdi-core.new" "$bin/herdi-core"
 fi
-[ -e "$bin/hc" ] || [ -L "$bin/hc" ] || ln -s herdr-core "$bin/hc"
-sh scripts/restart-core.sh "$bin/herdr-core"
+[ -e "$bin/hdi" ] || [ -L "$bin/hdi" ] || ln -s herdi-core "$bin/hdi"
+sh scripts/restart-core.sh "$bin/herdi-core"
